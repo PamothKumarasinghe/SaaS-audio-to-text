@@ -8,9 +8,22 @@ import os
 
 app = FastAPI()
 
+
+def get_cors_origins():
+	raw = os.getenv("CORS_ORIGINS", "").strip()
+	if raw:
+		return [origin.strip() for origin in raw.split(",") if origin.strip()]
+	return []
+
+
+app_env = os.getenv("APP_ENV", "development").strip().lower()
+cors_origins = get_cors_origins()
+if not cors_origins and app_env in {"development", "dev", "local"}:
+	cors_origins = ["*"]
+
 app.add_middleware(
 	CORSMiddleware,
-	allow_origins=["*"],
+	allow_origins=cors_origins,
 	allow_credentials=True,
 	allow_methods=["*"],
 	allow_headers=["*"],

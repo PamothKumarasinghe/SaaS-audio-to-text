@@ -59,7 +59,7 @@
 
             const srtFilename = res.headers.get("X-Srt-Filename");
             if (srtFilename) {
-                downloadSrtLink.href = "http://127.0.0.1:8000/transcribe/srt/" + encodeURIComponent(srtFilename);
+                downloadSrtLink.href = "/transcribe/srt/" + encodeURIComponent(srtFilename);
                 downloadSrtLink.download = srtFilename;
                 downloadSrtLink.style.display = "inline-block";
             }
@@ -89,7 +89,7 @@
             formData.append("language", language);
             
             try {
-                const res = await fetch("http://127.0.0.1:8000/transcribe", {
+                const res = await fetch("/transcribe", {
                     method: "POST",
                     body: formData
                 });
@@ -97,7 +97,7 @@
                 const txtName = file.name.replace(/\.[^/.]+$/, "") + ".txt";
                 await handleTextResponse(res, txtName);
             } catch (error) {
-                result.textContent = "Unable to connect to server. Please ensure FastAPI is running on http://127.0.0.1:8000";
+                result.textContent = "Unable to connect to server. Please ensure backend is running";
             } finally {
                 convertBtn.disabled = false;
                 youtubeBtn.disabled = false;
@@ -129,14 +129,14 @@
             formData.append("language", language);
 
             try {
-                const res = await fetch("http://127.0.0.1:8000/transcribe-youtube", {
+                const res = await fetch("/transcribe-youtube", {
                     method: "POST",
                     body: formData
                 });
 
                 await handleTextResponse(res, "youtube.txt");
             } catch (error) {
-                result.textContent = "Unable to connect to server. Please ensure FastAPI is running on http://127.0.0.1:8000";
+                result.textContent = "Unable to connect to server. Please ensure backend is running";
             } finally {
                 convertBtn.disabled = false;
                 youtubeBtn.disabled = false;
