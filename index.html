@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html>
+
+<body>
+
+    <h2>MP3 / MP4 to Text</h2>
+
+    <input type="file" id="file">
+    <button id="convertBtn" onclick="upload()">Convert</button>
+    <br><br>
+
+    <h2>YouTube Video to Text</h2>
+    <input type="text" id="youtubeUrl" placeholder="Paste YouTube URL" style="width: 420px;">
+    <button id="youtubeBtn" onclick="transcribeYoutube()">Convert YouTube</button>
+
+    <br><br>
+    <a id="downloadLink" style="display: none; margin-left: 12px;" download>Download TXT</a>
+    <a id="downloadSrtLink" style="display: none; margin-left: 12px;" download>Download SRT</a>
+
+    <pre id="result" style="white-space: pre-wrap; border: 1px solid #ccc; padding: 10px; max-width: 600px;"></pre>
+    <select id = "language">
+        <option value = "auto">Auto Detect</option>
+        <option value = "en">English</option>
+        <option value = "es">Spanish</option>
+        <option value = "fr">French</option>
+        <option value = "de">German</option>
+        <option value = "si">Sinhala</option>
+        <option value = "ta">Tamil</option>
+    </select>
+    <script>
+        function resetDownloads(downloadLink, downloadSrtLink) {
+            if (downloadLink.dataset.url) {
+                window.URL.revokeObjectURL(downloadLink.dataset.url);
+                delete downloadLink.dataset.url;
+            }
+
+            downloadLink.style.display = "none";
+            downloadSrtLink.style.display = "none";
+        }
+
+        async function handleTextResponse(res, txtName) {
+            const result = document.getElementById("result");
+            const downloadLink = document.getElementById("downloadLink");
+            const downloadSrtLink = document.getElementById("downloadSrtLink");
+
+            if (!res.ok) {
+                const errorText = await res.text();
+                result.textContent = errorText || ("Error: " + res.statusText);
+                return;
+            }
+
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+
+            downloadLink.href = url;
+            downloadLink.download = txtName;
+            downloadLink.dataset.url = url;
+            downloadLink.style.display = "inline-block";
+
+            const srtFilename = res.headers.get("X-Srt-Filename");
+            if (srtFilename) {
+                downloadSrtLink.href = "http://127.0.0.1:8000/transcribe/srt/" + encodeURIComponent(srtFilename);
+                downloadSrtLink.download = srtFilename;
+                downloadSrtLink.style.display = "inline-block";
+            }
+
+            const text = await blob.text();
+            result.textContent = text;
+        }
+
+        async function upload() {
+            const file = document.getElementById("file").files[0];
+            const convertBtn = document.getElementById("convertBtn");
+            const youtubeBtn = document.getElementById("youtubeBtn");
+            const result = document.getElementById("result");
+            const language = document.getElementById("language").value;
+            const downloadLink = document.getElementById("downloadLink");
+            const downloadSrtLink = document.getElementById("downloadSrtLink");
+            
+            if (!file) { alert("Select a file first"); return; }
+
+            resetDownloads(downloadLink, downloadSrtLink);
+            result.textContent = "Converting...";
+            convertBtn.disabled = true;
+            youtubeBtn.disabled = true;
+
+            const formData = new FormData();
+            formData.append("file", file);
+            formData.append("language", language);
+            
+            try {
+                const res = await fetch("http://127.0.0.1:8000/transcribe", {
+                    method: "POST",
+                    body: formData
+                });
+
+                const txtName = file.name.replace(/\.[^/.]+$/, "") + ".txt";
+                await handleTextResponse(res, txtName);
+            } catch (error) {
+                result.textContent = "Unable to connect to server. Please ensure FastAPI is running on http://127.0.0.1:8000";
+            } finally {
+                convertBtn.disabled = false;
+                youtubeBtn.disabled = false;
+            }
+
+        }
+
+        async function transcribeYoutube() {
+            const youtubeUrl = document.getElementById("youtubeUrl").value.trim();
+            const convertBtn = document.getElementById("convertBtn");
+            const youtubeBtn = document.getElementById("youtubeBtn");
+            const result = document.getElementById("result");
+            const language = document.getElementById("language").value;
+            const downloadLink = document.getElementById("downloadLink");
+            const downloadSrtLink = document.getElementById("downloadSrtLink");
+
+            if (!youtubeUrl) {
+                alert("Paste a YouTube URL first");
+                return;
+            }
+
+            resetDownloads(downloadLink, downloadSrtLink);
+            result.textContent = "Converting YouTube video...";
+            convertBtn.disabled = true;
+            youtubeBtn.disabled = true;
+
+            const formData = new FormData();
+            formData.append("url", youtubeUrl);
+            formData.append("language", language);
+
+            try {
+                const res = await fetch("http://127.0.0.1:8000/transcribe-youtube", {
+                    method: "POST",
+                    body: formData
+                });
+
+                await handleTextResponse(res, "youtube.txt");
+            } catch (error) {
+                result.textContent = "Unable to connect to server. Please ensure FastAPI is running on http://127.0.0.1:8000";
+            } finally {
+                convertBtn.disabled = false;
+                youtubeBtn.disabled = false;
+            }
+        }
+    </script>
+
+</body>
+
+</html>
