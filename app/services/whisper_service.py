@@ -56,33 +56,3 @@ async def transcribe_file(file, language):
         "srt_text": srt_text,
     }
 
-async def transcribe_youtube(url, language):
-    from app.services.youtube_service import download_youtube_video
-
-    audio_path = None
-
-    try:
-        audio_path = download_youtube_video(url)
-        if language == "auto":
-            segments, info = model.transcribe(audio_path)
-        else:
-            segments, info = model.transcribe(audio_path, language = language)
-
-        segments = list(segments)
-        text = " ".join([segment.text for segment in segments])
-        srt_text = generate_srt_text(segments)
-        return {
-            "txt_filename": "youtube.txt",
-            "srt_filename": "youtube.srt",
-            "text": text,
-            "srt_text": srt_text,
-        }
-
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail="Failed to transcribe YouTube video") from exc
-    finally:
-        if audio_path and os.path.exists(audio_path):
-            os.remove(audio_path)
-

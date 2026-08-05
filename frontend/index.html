@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio to Text</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: linear-gradient(135deg, #eef2ff 0%, #dbeafe 48%, #f8fafc 100%);
+            --card: rgba(255, 255, 255, 0.78);
+            --border: rgba(108, 92, 231, 0.16);
+            --text: #24303f;
+            --muted: #667085;
+            --primary: #6c5ce7;
+            --primary-hover: #5747d1;
+            --success: #00b894;
+            --error: #d63031;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            padding: 24px;
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .shell {
+            width: 100%;
+            max-width: 980px;
+            background: var(--card);
+            backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            border-radius: 28px;
+            box-shadow: 0 18px 60px rgba(15, 23, 42, 0.12);
+            padding: 28px;
+        }
+
+        .hero { text-align: center; margin-bottom: 24px; }
+        .hero h1 { margin: 0 0 8px; font-size: clamp(2rem, 3vw, 2.8rem); color: var(--primary); }
+        .hero p { margin: 0; color: var(--muted); }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 18px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.72);
+            border: 1px solid var(--border);
+            border-radius: 22px;
+            padding: 22px;
+        }
+
+        .card h2 { margin: 0 0 6px; font-size: 1.35rem; }
+        .card p { margin: 0 0 18px; color: var(--muted); }
+
+        .field { margin-bottom: 16px; }
+        label { display: block; margin-bottom: 8px; font-weight: 700; }
+        input[type="file"], input[type="url"], select, textarea {
+            width: 100%;
+            border-radius: 14px;
+            border: 1px solid rgba(148, 163, 184, 0.45);
+            background: rgba(255, 255, 255, 0.88);
+            color: var(--text);
+            font: inherit;
+            padding: 12px 14px;
+            outline: none;
+        }
+        textarea { min-height: 150px; resize: vertical; }
+        input:focus, select:focus, textarea:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.12);
+        }
+
+        .btn {
+            width: 100%;
+            border: none;
+            border-radius: 14px;
+            padding: 14px 18px;
+            font: inherit;
+            font-weight: 700;
+            color: white;
+            background: var(--primary);
+            cursor: pointer;
+        }
+        .btn:hover:not(:disabled) { background: var(--primary-hover); }
+        .btn:disabled { background: #98a2b3; cursor: not-allowed; }
+
+        .downloads { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+        .download-btn {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 11px 16px;
+            border-radius: 12px;
+            border: 2px solid var(--primary);
+            background: rgba(255, 255, 255, 0.92);
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 700;
+        }
+        .download-btn.visible { display: inline-flex; }
+
+        .status {
+            margin-top: 12px;
+            min-height: 22px;
+            color: var(--primary);
+        }
+
+        pre {
+            margin-top: 16px;
+            padding: 16px;
+            border-radius: 16px;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            background: rgba(255, 255, 255, 0.86);
+            white-space: pre-wrap;
+            min-height: 120px;
+            max-height: 320px;
+            overflow: auto;
+            display: none;
+        }
+
+        @media (max-width: 860px) {
+            .grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <main class="shell">
+        <section class="hero">
+            <h1>Audio to Text</h1>
+            <p>Upload audio/video files or paste a YouTube URL to generate transcript and SRT text.</p>
+        </section>
+
+        <div class="field" style="max-width: 240px; margin: 0 auto 18px;">
+            <label for="language">Language</label>
+            <select id="language">
+                <option value="auto">Auto Detect</option>
+                <option value="en">English</option>
+                <option value="es">Spanish</option>
+                <option value="fr">French</option>
+                <option value="de">German</option>
+                <option value="si">Sinhala</option>
+                <option value="ta">Tamil</option>
+            </select>
+        </div>
+
+        <div class="grid">
+            <section class="card">
+                <h2>File transcription</h2>
+                <p>Convert MP3, MP4, or other supported media files to text.</p>
+
+                <div class="field">
+                    <label for="file">Choose file</label>
+                    <input type="file" id="file">
+                </div>
+
+                <button id="fileBtn" class="btn" onclick="transcribeFile()">Transcribe file</button>
+
+                <div class="status" id="fileStatus"></div>
+                <div class="downloads" id="fileDownloads">
+                    <a id="fileTxtLink" class="download-btn" download>Download TXT</a>
+                    <a id="fileSrtLink" class="download-btn" download>Download SRT</a>
+                </div>
+
+                <pre id="fileResult"></pre>
+            </section>
+
+            <section class="card">
+                <h2>YouTube transcription</h2>
+                <p>Paste a YouTube link and generate transcript text from the video.</p>
+
+                <div class="field">
+                    <label for="youtubeUrl">YouTube URL</label>
+                    <input type="url" id="youtubeUrl" placeholder="https://www.youtube.com/watch?v=...">
+                </div>
+
+                <button id="ytBtn" class="btn" onclick="transcribeYoutube()">Transcribe YouTube</button>
+
+                <div class="status" id="ytStatus"></div>
+                <div class="downloads" id="ytDownloads">
+                    <a id="ytTxtLink" class="download-btn" download>Download TXT</a>
+                    <a id="ytSrtLink" class="download-btn" download>Download SRT</a>
+                </div>
+
+                <pre id="ytResult"></pre>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        function clearOutput(statusEl, resultEl, downloads, txtLink, srtLink) {
+            statusEl.textContent = "";
+            statusEl.style.color = "var(--primary)";
+            resultEl.style.display = "none";
+            resultEl.textContent = "";
+            downloads.querySelectorAll(".download-btn").forEach((link) => {
+                link.classList.remove("visible");
+                if (link.dataset.url) {
+                    URL.revokeObjectURL(link.dataset.url);
+                    delete link.dataset.url;
+                }
+            });
+        }
+
+        function setDownloadLink(link, blob, filename) {
+            const url = URL.createObjectURL(blob);
+            link.href = url;
+            link.download = filename;
+            link.dataset.url = url;
+            link.classList.add("visible");
+        }
+
+        async function handleResponse(res, statusEl, resultEl, downloads, txtLink, srtLink) {
+            if (!res.ok) {
+                const errorText = await res.text();
+                statusEl.textContent = errorText || `Error: ${res.statusText}`;
+                statusEl.style.color = "var(--error)";
+                return null;
+            }
+
+            const data = await res.json();
+            const text = data.text || "";
+            const srtText = data.srt_text || "";
+
+            resultEl.textContent = text;
+            resultEl.style.display = "block";
+
+            setDownloadLink(txtLink, new Blob([text], { type: "text/plain;charset=utf-8" }), data.txt_filename || "transcript.txt");
+            if (srtText) {
+                setDownloadLink(srtLink, new Blob([srtText], { type: "application/x-subrip;charset=utf-8" }), data.srt_filename || "transcript.srt");
+            }
+
+            statusEl.textContent = "Done.";
+            statusEl.style.color = "var(--success)";
+            return data;
+        }
+
+        async function transcribeFile() {
+            const file = document.getElementById("file").files[0];
+            const language = document.getElementById("language").value;
+            const btn = document.getElementById("fileBtn");
+            const statusEl = document.getElementById("fileStatus");
+            const resultEl = document.getElementById("fileResult");
+            const downloads = document.getElementById("fileDownloads");
+            const txtLink = document.getElementById("fileTxtLink");
+            const srtLink = document.getElementById("fileSrtLink");
+
+            if (!file) {
+                statusEl.textContent = "Select a file first.";
+                statusEl.style.color = "var(--error)";
+                return;
+            }
+
+            clearOutput(statusEl, resultEl, downloads, txtLink, srtLink);
+            statusEl.textContent = "Transcribing file...";
+            btn.disabled = true;
+
+            try {
+                const formData = new FormData();
+                formData.append("file", file);
+                formData.append("language", language);
+
+                const res = await fetch("/transcribe", {
+                    method: "POST",
+                    body: formData
+                });
+
+                await handleResponse(res, statusEl, resultEl, downloads, txtLink, srtLink);
+            } catch (error) {
+                statusEl.textContent = "Unable to connect to backend.";
+                statusEl.style.color = "var(--error)";
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function transcribeYoutube() {
+            const youtubeUrl = document.getElementById("youtubeUrl").value.trim();
+            const language = document.getElementById("language").value;
+            const btn = document.getElementById("ytBtn");
+            const statusEl = document.getElementById("ytStatus");
+            const resultEl = document.getElementById("ytResult");
+            const downloads = document.getElementById("ytDownloads");
+            const txtLink = document.getElementById("ytTxtLink");
+            const srtLink = document.getElementById("ytSrtLink");
+
+            if (!youtubeUrl) {
+                statusEl.textContent = "Paste a YouTube URL first.";
+                statusEl.style.color = "var(--error)";
+                return;
+            }
+
+            clearOutput(statusEl, resultEl, downloads, txtLink, srtLink);
+            statusEl.textContent = "Transcribing YouTube video...";
+            btn.disabled = true;
+
+            try {
+                const formData = new FormData();
+                formData.append("url", youtubeUrl);
+                formData.append("language", language);
+
+                const res = await fetch("/transcribe-youtube", {
+                    method: "POST",
+                    body: formData
+                });
+
+                await handleResponse(res, statusEl, resultEl, downloads, txtLink, srtLink);
+            } catch (error) {
+                statusEl.textContent = "Unable to connect to backend.";
+                statusEl.style.color = "var(--error)";
+            } finally {
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
